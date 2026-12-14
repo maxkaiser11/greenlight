@@ -1,29 +1,53 @@
 package main
 
 import (
-	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/maxkaiser11/greenlight/internal/models"
+	"github.com/maxkaiser11/greenlight/internal/validator"
+	"go.uber.org/mock/mockgen/model"
 )
 
 func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Title  string   `json:"title"`
-		Year   int      `json:"year"`
-		Genres []string `json:"genres"`
+		Title   string         `json:"title"`
+		Year    int            `json:"year"`
+		Runtime models.Runtime `json:"runtime"`
+		Genres  []string       `json:"genres"`
 	}
 
-	err := json.UnmarshalRead(r.Body, &input)
+	err := app.readJSON(w, r, &input)
 	if err != nil {
-		app.errorResponse(w, r, http.StatusBadRequest, err.Error())
+		var badRequestErr *badRequestError
+		switch {
+		case errors.As(err, &badRequestErr):
+			app.badRequestResponse(w, r, err)
+		default:
+			app.serverErrorResponse(w, r, err)
+		}
+		return
+	}
+
+	movie := models.Movie{
+		Title: input.Title,
+		Year: input.Year,
+		Runtime: input.Runtime,
+		Genres: input.Genres,
+	}
+
+	v := validator.New()
+
+	if models.ValidateMovie(v, movie); !v.Valid() {
+		app.failedValidationResponse(w, r, v.Errors)
 		return
 	}
 
 	fmt.Fprintf(w, "%+v\n", input)
 }
+
 
 func (app *application) showMovieHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := app.readIDParam(r)
