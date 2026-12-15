@@ -12,6 +12,7 @@ import (
 
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
+	"github.com/maxkaiser11/greenlight/internal/models"
 )
 
 const version = "1.0.0"
@@ -19,17 +20,18 @@ const version = "1.0.0"
 type config struct {
 	port int
 	env  string
-	db struct {
-		dsn string
+	db   struct {
+		dsn          string
 		maxOpenConns int
 		maxIdleConns int
-		maxIdleTime time.Duration
+		maxIdleTime  time.Duration
 	}
 }
 
 type application struct {
 	config config
 	logger *slog.Logger
+	models models.Models
 }
 
 func main() {
@@ -39,7 +41,7 @@ func main() {
 	if err != nil {
 		fmt.Errorf("Error loading env", err)
 		os.Exit(1)
-	} 
+	}
 
 	flag.IntVar(&cfg.port, "port", 4000, "API server port")
 	flag.StringVar(&cfg.env, "env", "development", "Enviornment (development|string|production")
@@ -67,6 +69,7 @@ func main() {
 	app := &application{
 		config: cfg,
 		logger: logger,
+		models: models.NewModels(db),
 	}
 
 	srv := &http.Server{
@@ -95,7 +98,7 @@ func openDB(cfg config) (*sql.DB, error) {
 	db.SetMaxIdleConns(cfg.db.maxIdleConns)
 	db.SetConnMaxIdleTime(cfg.db.maxIdleTime)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	err = db.PingContext(ctx)
