@@ -8,7 +8,6 @@ import (
 
 	"github.com/maxkaiser11/greenlight/internal/models"
 	"github.com/maxkaiser11/greenlight/internal/validator"
-	"go.uber.org/mock/mockgen/model"
 )
 
 func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,10 +31,10 @@ func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	movie := models.Movie{
-		Title: input.Title,
-		Year: input.Year,
+		Title:   input.Title,
+		Year:    input.Year,
 		Runtime: input.Runtime,
-		Genres: input.Genres,
+		Genres:  input.Genres,
 	}
 
 	v := validator.New()
@@ -47,7 +46,6 @@ func (app *application) createMovieHandler(w http.ResponseWriter, r *http.Reques
 
 	fmt.Fprintf(w, "%+v\n", input)
 }
-
 
 func (app *application) showMovieHandler(w http.ResponseWriter, r *http.Request) {
 	id, err := app.readIDParam(r)
