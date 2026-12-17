@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/julienschmidt/httprouter"
 	"github.com/maxkaiser11/greenlight/internal/models"
+	"github.com/maxkaiser11/greenlight/internal/validator"
 )
 
 type envelope map[string]any
@@ -55,9 +57,7 @@ func (app *application) writeJSON(w http.ResponseWriter, status int, data envelo
 }
 
 func (app *application) readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-
 	r.Body = http.MaxBytesReader(w, r.Body, 1_048_576)
-
 
 	opts := []json.Options{
 		json.RejectUnknownMembers(true),
@@ -137,7 +137,7 @@ func convertSemanticErrorToBadRequest(semErr *json.SemanticError) *badRequestErr
 	if errors.Is(semErr, json.ErrUnknownName) {
 		return &badRequestError{
 			Message: fmt.Sprintf("request body contains unknown key %s", semErr.JSONPointer),
-		} 
+		}
 	}
 	var buf strings.Builder
 
@@ -159,4 +159,40 @@ func convertMaxBytesErrorToBadRequest(maxBytesError *http.MaxBytesError) *badReq
 	return &badRequestError{
 		Message: fmt.Sprintf("request body must not be larger than %d bytes", maxBytesError.Limit),
 	}
+}
+
+func (app *application) readString(qs url.Values, key string, defaultValue string) string {
+	s := qs.Get(key)
+
+	if s == "" {
+		return defaultValue
+	}
+
+	return s
+}
+
+func (app *application) readCSV(qs url.Values, key string, defaultValue []string) []string {
+	csv := qs.Get(key)
+
+	if csv == "" {
+		return defaultValue
+	}
+
+	return strings.Split(csv, ",")
+}
+
+func (app *application) readInt(qs url.Values, key string, defaultValue int, v *validator.Validator) int {
+	s := qs.Get(key)
+
+	if s == "" {
+		return defaultValue
+	}
+
+	i, err := strconv.Atoi(s)
+	if err != nil {
+		v.AddError(key, "must be an integer value")
+		return defaultValue
+	}
+
+	return i
 }
